@@ -1,0 +1,111 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AKÇALMASİS - Akıllı Çalışma Masası</title>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            background: #111827;
+            color: #f9fafb;
+            margin: 0;
+            padding: 24px;
+        }
+
+        h1 {
+            margin-top: 0;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px;
+        }
+
+        .card {
+            background: #1f2937;
+            border-radius: 12px;
+            padding: 18px;
+            border-left: 6px solid #6b7280;
+        }
+
+        .AVAILABLE {
+            border-left-color: #22c55e;
+        }
+
+        .OCCUPIED {
+            border-left-color: #ef4444;
+        }
+
+        .BREAK {
+            border-left-color: #f59e0b;
+        }
+
+        .offline {
+            opacity: 0.55;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            background: #374151;
+        }
+
+        .meta {
+            margin-top: 12px;
+            font-size: 14px;
+            line-height: 1.6;
+            color: #d1d5db;
+        }
+    </style>
+</head>
+<body>
+    <h1>AKÇALMASİS — Canlı Masa Durumu</h1>
+    <div id="desks" class="grid">Yükleniyor...</div>
+
+    <script>
+    const statusLabels = {
+      AVAILABLE: "Müsait",
+      OCCUPIED: "Dolu",
+      BREAK: "Molada"
+    };
+
+    async function loadDesks() {
+      const container = document.getElementById("desks");
+      try {
+        const res = await fetch("/api/desks");
+        const desks = await res.json();
+
+        if (!desks.length) {
+          container.innerHTML = "<p>Henüz telemetri verisi gelmedi.</p>";
+          return;
+        }
+
+        container.innerHTML = desks.map(d => `
+          <div class="card ${d.status} ${d.isOnline ? "" : "offline"}">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>${d.deskName} (${d.deskId})</strong>
+              <span class="badge">${d.isOnline ? (statusLabels[d.status] ?? d.status) : "Çevrimdışı"}</span>
+            </div>
+            <div class="meta">
+              <div>Sıcaklık: <strong>${d.temperature} °C</strong></div>
+              <div>Mesafe: <strong>${d.distanceCm} cm</strong></div>
+              <div>Hareket: <strong>${d.motion ? "Var" : "Yok"}</strong></div>
+              <div>Kart UID: <strong>${d.cardUid ?? "Yok"}</strong></div>
+            </div>
+          </div>
+        `).join("");
+      } catch (err) {
+        container.innerHTML = "<p>API bağlantı hatası.</p>";
+      }
+    }
+
+    loadDesks();
+    setInterval(loadDesks, 2500);
+    </script>
+</body>
+</html>

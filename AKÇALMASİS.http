@@ -1,0 +1,6 @@
+@AKÇALMASİS_HostAddress = http://localhost:5142
+
+GET {{AKÇALMASİS_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
