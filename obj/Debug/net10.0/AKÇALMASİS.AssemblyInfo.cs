@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("AKÇALMASİS")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+eacb12994f8ade1707bf061c6a777b514c1db228")]
 [assembly: System.Reflection.AssemblyProductAttribute("AKÇALMASİS")]
 [assembly: System.Reflection.AssemblyTitleAttribute("AKÇALMASİS")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
