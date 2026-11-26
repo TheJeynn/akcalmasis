@@ -22,6 +22,9 @@ namespace AKÇALMASİS.Migrations
                     b.Property<string>("DeskId")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("AccessGranted")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("CardUid")
                         .HasColumnType("TEXT");
 
@@ -47,15 +50,172 @@ namespace AKÇALMASİS.Migrations
                     b.Property<DateTime?>("OccupiedSince")
                         .HasColumnType("TEXT");
 
-                    b.Property<bool>("PendingLockCommand")
+                    b.Property<bool?>("PendingLockCommand")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("ReservationEnd")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReservedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Temperature")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("WifiPassword")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WifiSsid")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("DeskId");
+
+                    b.ToTable("Desks");
+
+                    b.HasData(
+                        new
+                        {
+                            DeskId = "MASA-01",
+                            AccessGranted = false,
+                            DeskName = "Çalışma Masası 1",
+                            DistanceCm = 0,
+                            IsBreak = false,
+                            IsOccupied = false,
+                            LastSeen = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Motion = false,
+                            Status = "AVAILABLE",
+                            Temperature = 0.0
+                        },
+                        new
+                        {
+                            DeskId = "MASA-02",
+                            AccessGranted = false,
+                            DeskName = "Çalışma Masası 2",
+                            DistanceCm = 0,
+                            IsBreak = false,
+                            IsOccupied = false,
+                            LastSeen = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Motion = false,
+                            Status = "AVAILABLE",
+                            Temperature = 0.0
+                        });
+                });
+
+            modelBuilder.Entity("AKÇALMASİS.Models.Reservation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DeskId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("EndTime")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StartTime")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Reservations");
+                });
+
+            modelBuilder.Entity("AKÇALMASİS.Models.TelemetryLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DeskId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsOccupied")
                         .HasColumnType("INTEGER");
 
                     b.Property<double>("Temperature")
                         .HasColumnType("REAL");
 
-                    b.HasKey("DeskId");
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("TEXT");
 
-                    b.ToTable("Desks");
+                    b.HasKey("Id");
+
+                    b.ToTable("TelemetryLogs");
+                });
+
+            modelBuilder.Entity("AKÇALMASİS.Models.User", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CardUid")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PersonalWifiPassword")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StudentNumber")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CardUid")
+                        .IsUnique();
+
+                    b.ToTable("Users");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CardUid = "A3F9120B",
+                            FullName = "Burak Kahveci",
+                            PersonalWifiPassword = "masa2026",
+                            StudentNumber = "b241210374"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            CardUid = "B4E8231C",
+                            FullName = "Zeynep Kaya",
+                            PersonalWifiPassword = "masa2026",
+                            StudentNumber = "b241210999"
+                        });
+                });
+
+            modelBuilder.Entity("AKÇALMASİS.Models.Reservation", b =>
+                {
+                    b.HasOne("AKÇALMASİS.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 #pragma warning restore 612, 618
         }

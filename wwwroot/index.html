@@ -13,13 +13,26 @@
             padding: 24px;
         }
 
-        h1 {
+        h1, h2 {
             margin-top: 0;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        @media (max-width: 900px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
         }
 
         .grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
             gap: 16px;
         }
 
@@ -32,6 +45,10 @@
 
         .AVAILABLE {
             border-left-color: #22c55e;
+        }
+
+        .RESERVED {
+            border-left-color: #3b82f6;
         }
 
         .OCCUPIED {
@@ -58,54 +75,205 @@
         .meta {
             margin-top: 12px;
             font-size: 14px;
-            line-height: 1.6;
+            line-height: 1.65;
             color: #d1d5db;
+        }
+
+        .panel {
+            background: #1f2937;
+            border-radius: 12px;
+            padding: 18px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            margin-top: 10px;
+            color: #d1d5db;
+        }
+
+        input, select, button {
+            width: 100%;
+            box-sizing: border-box;
+            margin-top: 4px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid #374151;
+            background: #111827;
+            color: #fff;
+        }
+
+        button {
+            cursor: pointer;
+            background: #2563eb;
+            border: none;
+            font-weight: 600;
+            margin-top: 14px;
+        }
+
+            button:hover {
+                background: #1d4ed8;
+            }
+
+        .btn-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+            .btn-row button {
+                margin-top: 0;
+                font-size: 12px;
+                padding: 6px 8px;
+            }
+
+        .msg {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #93c5fd;
+        }
+
+        .res-list {
+            margin-top: 16px;
+            font-size: 13px;
+        }
+
+        .res-item {
+            border-top: 1px solid #374151;
+            padding: 8px 0;
         }
     </style>
 </head>
 <body>
-    <h1>AKÇALMASİS — Canlı Masa Durumu</h1>
-    <div id="desks" class="grid">Yükleniyor...</div>
+    <h1>AKÇALMASİS — Akıllı Çalışma Masası Sistemi</h1>
+    <div class="layout">
+        <div>
+            <div id="desks" class="grid">Yükleniyor...</div>
+        </div>
+
+        <div class="panel">
+            <h2>Yeni Randevu Oluştur</h2>
+            <form id="resForm">
+                <label>
+                    Masa
+                    <select id="deskId">
+                        <option value="MASA-01">MASA-01 (Çalışma Masası 1)</option>
+                        <option value="MASA-02">MASA-02 (Çalışma Masası 2)</option>
+                    </select>
+                </label>
+                <label>
+                    Öğrenci Numarası
+                    <input id="studentNumber" value="b241210374" required />
+                </label>
+                <label>
+                    Başlangıç Zamanı
+                    <input id="startTime" type="datetime-local" required />
+                </label>
+                <label>
+                    Bitiş Zamanı
+                    <input id="endTime" type="datetime-local" required />
+                </label>
+                <button type="submit">Randevu Al</button>
+            </form>
+            <div id="formMsg" class="msg"></div>
+
+            <div class="res-list">
+                <h3>Son Randevular</h3>
+                <div id="reservations">Yükleniyor...</div>
+            </div>
+        </div>
+    </div>
 
     <script>
-    const statusLabels = {
-      AVAILABLE: "Müsait",
-      OCCUPIED: "Dolu",
-      BREAK: "Molada"
-    };
+        const statusLabels = {
+            AVAILABLE: "Müsait",
+            RESERVED: "Rezerve",
+            OCCUPIED: "Dolu",
+            BREAK: "Molada"
+        };
 
-    async function loadDesks() {
-      const container = document.getElementById("desks");
-      try {
-        const res = await fetch("/api/desks");
-        const desks = await res.json();
+        const now = new Date();
+        const later = new Date(now.getTime() + 60 * 60 * 1000);
+        const toLocalInput = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        document.getElementById("startTime").value = toLocalInput(now);
+        document.getElementById("endTime").value = toLocalInput(later);
 
-        if (!desks.length) {
-          container.innerHTML = "<p>Henüz telemetri verisi gelmedi.</p>";
-          return;
+        async function setLock(deskId, lock) {
+            const res = await fetch(`/api/desks/${deskId}/lock`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ lock })
+            });
+            const data = await res.json();
+            alert(data.message ?? (lock ? "Mola kilidi komutu gönderildi." : "Kilit açma komutu gönderildi."));
+            loadDesks();
         }
 
-        container.innerHTML = desks.map(d => `
-          <div class="card ${d.status} ${d.isOnline ? "" : "offline"}">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong>${d.deskName} (${d.deskId})</strong>
-              <span class="badge">${d.isOnline ? (statusLabels[d.status] ?? d.status) : "Çevrimdışı"}</span>
-            </div>
-            <div class="meta">
-              <div>Sıcaklık: <strong>${d.temperature} °C</strong></div>
-              <div>Mesafe: <strong>${d.distanceCm} cm</strong></div>
-              <div>Hareket: <strong>${d.motion ? "Var" : "Yok"}</strong></div>
-              <div>Kart UID: <strong>${d.cardUid ?? "Yok"}</strong></div>
-            </div>
-          </div>
-        `).join("");
-      } catch (err) {
-        container.innerHTML = "<p>API bağlantı hatası.</p>";
-      }
-    }
+        async function loadDesks() {
+            const container = document.getElementById("desks");
+            try {
+                const res = await fetch("/api/desks");
+                const desks = await res.json();
+                if (!desks.length) {
+                    container.innerHTML = "<p>Henüz masa kaydı yok.</p>";
+                    return;
+                }
+                container.innerHTML = desks.map(d => `
+              <div class="card ${d.status} ${d.isOnline ? "" : "offline"}">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong>${d.deskName} (${d.deskId})</strong>
+                  <span class="badge">${d.isOnline ? (statusLabels[d.status] ?? d.status) : "Çevrimdışı"}</span>
+                </div>
+                <div class="meta">
+                  <div>Yetki: <strong>${d.accessGranted ? "Onaylı" : "Onaysız / Yok"}</strong></div>
+                  <div>Kullanıcı: <strong>${d.reservedBy ?? "-"}</strong></div>
+                  <div>Kart UID: <strong>${d.cardUid ?? "Yok"}</strong></div>
+                  <div>Sıcaklık: <strong>${d.temperature} °C</strong> | Mesafe: <strong>${d.distanceCm} cm</strong></div>
+                  <div>Hareket: <strong>${d.motion ? "Var" : "Yok"}</strong></div>
+                  ${d.wifiSsid ? `<div>Wi-Fi: <strong>${d.wifiSsid}</strong> / <code>${d.wifiPassword}</code></div>` : ""}
+                </div>
+                <div class="btn-row">
+                  <button onclick="setLock('${d.deskId}', true)">Mola Kilitle</button>
+                  <button onclick="setLock('${d.deskId}', false)" style="background:#374151;">Kilidi Aç</button>
+                </div>
+              </div>
+            `).join("");
+            } catch {
+                container.innerHTML = "<p>API bağlantı hatası.</p>";
+            }
+        }
 
-    loadDesks();
-    setInterval(loadDesks, 2500);
+        async function loadReservations() {
+            const el = document.getElementById("reservations");
+            const res = await fetch("/api/reservations");
+            const list = await res.json();
+            el.innerHTML = list.length
+                ? list.map(r => `<div class="res-item"><strong>${r.deskId}</strong> — ${r.studentName} (${r.status})<br><small>${new Date(r.startTime).toLocaleTimeString()} - ${new Date(r.endTime).toLocaleTimeString()}</small></div>`).join("")
+                : "<p>Randevu kaydı yok.</p>";
+        }
+
+        document.getElementById("resForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const payload = {
+                deskId: document.getElementById("deskId").value,
+                studentNumber: document.getElementById("studentNumber").value.trim(),
+                startTime: new Date(document.getElementById("startTime").value).toISOString(),
+                endTime: new Date(document.getElementById("endTime").value).toISOString()
+            };
+            const res = await fetch("/api/reservations", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            document.getElementById("formMsg").textContent = data.message ?? (data.ok ? "Randevu oluşturuldu." : "Hata oluştu.");
+            loadReservations();
+            loadDesks();
+        });
+
+        loadDesks();
+        loadReservations();
+        setInterval(() => { loadDesks(); loadReservations(); }, 2500);
     </script>
 </body>
 </html>
