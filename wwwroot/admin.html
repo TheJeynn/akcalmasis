@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AKÇALMASİS - Admin Paneli</title>
+<style>
+  :root {
+    --bg: #111827; --surface: #1f2937; --surface-2: #273244; --border: #374151;
+    --text: #f9fafb; --text-2: #d1d5db; --muted: #9ca3af;
+    --accent: #2563eb; --accent-h: #1d4ed8;
+    --series-1: #338ced;            /* tek seri: sıcaklık / doluluk */
+    --grid: #2f3a4b;
+    --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  header h1 { font-size: 18px; margin: 0; }
+  header a { color: var(--muted); font-size: 13px; margin-right: 14px; }
+  main { padding: 20px 24px; max-width: 1280px; margin: 0 auto; }
+  nav.tabs { display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap; }
+  nav.tabs button { width: auto; margin: 0; background: var(--surface); color: var(--text-2); border: 1px solid var(--border); }
+  nav.tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .panel { background: var(--surface); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+  .panel h2 { font-size: 16px; margin: 0 0 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border-radius: 12px; padding: 16px; border-left: 6px solid #6b7280; }
+  .card.AVAILABLE { border-left-color: #22c55e; } .card.RESERVED { border-left-color: #3b82f6; }
+  .card.OCCUPIED { border-left-color: #ef4444; }  .card.BREAK { border-left-color: #f59e0b; }
+  .card.offline { opacity: .6; }
+  .meta { font-size: 13.5px; line-height: 1.7; color: var(--text-2); margin-top: 8px; }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--border); }
+  label { display: block; font-size: 13px; margin-top: 10px; color: var(--text-2); }
+  input, select, button { width: 100%; margin-top: 4px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: 14px; }
+  button { cursor: pointer; background: var(--accent); border: none; font-weight: 600; color: #fff; }
+  button:hover { background: var(--accent-h); }
+  button.secondary { background: var(--border); } button.secondary:hover { background: #4b5563; }
+  button.danger { background: #b91c1c; } button.danger:hover { background: #991b1b; }
+  button.sm { width: auto; padding: 5px 10px; font-size: 12.5px; margin: 2px; }
+  .btn-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .btn-row button { width: auto; flex: 1; margin: 0; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+  tr.editing td { background: var(--surface-2); }
+  td input { margin: 0; padding: 5px 8px; }
+  code { background: var(--bg); padding: 1px 6px; border-radius: 4px; }
+  .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; }
+  .form-row button { margin-top: 0; }
+  .msg { font-size: 13px; margin-top: 8px; min-height: 18px; }
+  .msg.err { color: #f87171; } .msg.ok { color: #4ade80; }
+  .alert { background: #3b2a07; border: 1px solid #a16207; border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; font-size: 14px; }
+  .alert strong { color: var(--warning); }
+  .status { font-weight: 700; font-size: 12px; }
+  .status::before { content: "● "; }
+  .status.PENDING { color: #60a5fa; } .status.ACTIVE { color: var(--good); }
+  .status.COMPLETED { color: var(--muted); } .status.CANCELLED { color: var(--critical); }
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 12px; }
+  .filters > div { min-width: 160px; }
+  .filters label { margin-top: 0; }
+  /* İstatistik kutuları */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .tile { background: var(--surface); border-radius: 12px; padding: 14px 16px; }
+  .tile .k { font-size: 12.5px; color: var(--muted); }
+  .tile .v { font-size: 28px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .tile .s { font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
+  .meter { height: 6px; background: var(--border); border-radius: 999px; margin-top: 8px; overflow: hidden; }
+  .meter > div { height: 100%; background: var(--series-1); border-radius: 999px; }
+  /* Grafik */
+  .chart-wrap { position: relative; }
+  .chart-wrap svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart-title { font-size: 14px; font-weight: 600; margin: 8px 0 2px; }
+  .chart-sub { font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+  .tooltip { position: absolute; pointer-events: none; background: #0b1220; border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12.5px; white-space: nowrap; display: none; z-index: 5; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+  .axis text { fill: var(--muted); font-size: 11px; }
+  .empty { color: var(--muted); font-size: 14px; padding: 18px 0; }
+  .legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--text-2); margin: 2px 0 6px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; }
+  /* Giriş */
+  #login { max-width: 360px; margin: 12vh auto; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- ================= GİRİŞ ================= -->
+<div id="login" class="panel">
+  <h2>Admin Girişi</h2>
+  <form id="loginForm">
+    <label for="password">Şifre</label>
+    <input id="password" type="password" autocomplete="current-password" required />
+    <button type="submit">Giriş Yap</button>
+    <div id="loginMsg" class="msg err"></div>
+  </form>
+</div>
+
+<!-- ================= PANEL ================= -->
+<div id="app" class="hidden">
+  <header>
+    <h1>AKÇALMASİS · Admin Paneli</h1>
+    <div><a href="/">Öğrenci ekranı</a><button class="sm secondary" id="logoutBtn">Çıkış</button></div>
+  </header>
+  <main>
+    <nav class="tabs">
+      <button data-tab="desks" class="active">Masalar</button>
+      <button data-tab="users">Kullanıcılar & Kartlar</button>
+      <button data-tab="reservations">Randevular</button>
+      <button data-tab="stats">Loglar & İstatistik</button>
+    </nav>
+
+    <!-- MASALAR -->
+    <section id="tab-desks">
+      <div id="unknownCardsDesk"></div>
+      <div id="desks" class="grid"></div>
+      <div id="deskMsg" class="msg"></div>
+    </section>
+
+    <!-- KULLANICILAR -->
+    <section id="tab-users" class="hidden">
+      <div id="unknownCardsUsers"></div>
+      <div class="panel">
+        <h2>Yeni Kullanıcı</h2>
+        <form id="userForm" class="form-row">
+          <div><label>Ad Soyad</label><input id="uName" required /></div>
+          <div><label>Öğrenci No</label><input id="uNo" required /></div>
+          <div><label>Kart UID</label><input id="uCard" placeholder="A3F9120B" required /></div>
+          <div><label>Wi-Fi Şifresi (8+)</label><input id="uPass" value="masa2026" minlength="8" maxlength="63" required /></div>
+          <div><button type="submit">Ekle</button></div>
+        </form>
+        <div id="userMsg" class="msg"></div>
+      </div>
+      <div class="panel">
+        <h2>Kayıtlı Kullanıcılar</h2>
+        <table>
+          <thead><tr><th>Ad Soyad</th><th>Öğrenci No</th><th>Kart UID</th><th>Wi-Fi Şifresi</th><th>Randevu</th><th></th></tr></thead>
+          <tbody id="usersBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- RANDEVULAR -->
+    <section id="tab-reservations" class="hidden">
+      <div class="panel">
+        <div class="filters">
+          <div><label>Durum</label>
+            <select id="resStatus">
+              <option value="">Tümü</option><option value="PENDING">Bekliyor</option><option value="ACTIVE">Aktif</option>
+              <option value="COMPLETED">Tamamlandı</option><option value="CANCELLED">İptal</option>
+            </select></div>
+          <div><label>Masa</label><select id="resDesk"><option value="">Tümü</option></select></div>
+        </div>
+        <table>
+          <thead><tr><th>#</th><th>Masa</th><th>Öğrenci</th><th>Başlangıç</th><th>Bitiş</th><th>Durum</th><th></th></tr></thead>
+          <tbody id="resBody"></tbody>
+        </table>
+        <div id="resMsg" class="msg"></div>
+      </div>
+    </section>
+
+    <!-- LOGLAR & İSTATİSTİK -->
+    <section id="tab-stats" class="hidden">
+      <div class="filters">
+        <div><label>Masa</label><select id="logDesk"></select></div>
+        <div><label>Zaman aralığı</label>
+          <select id="logHours">
+            <option value="1">Son 1 saat</option><option value="6">Son 6 saat</option>
+            <option value="24" selected>Son 24 saat</option><option value="72">Son 3 gün</option><option value="168">Son 7 gün</option>
+          </select></div>
+      </div>
+      <div id="tiles" class="tiles"></div>
+      <div class="panel">
+        <div class="chart-title" id="tempTitle">Sıcaklık (°C)</div>
+        <div class="chart-sub" id="tempSub"></div>
+        <div class="chart-wrap" id="tempChart"></div>
+        <div class="chart-title" style="margin-top:18px;">Doluluk</div>
+        <div class="legend"><span><i style="background:var(--series-1)"></i>Dolu</span><span><i style="background:var(--border)"></i>Boş</span><span><i style="background:transparent;border:1px dashed var(--muted)"></i>Veri yok (çevrimdışı)</span></div>
+        <div class="chart-wrap" id="occChart"></div>
+        <div class="btn-row" style="max-width:260px;"><button class="secondary" id="toggleTable">Tablo görünümü</button></div>
+        <div id="logTable" class="hidden" style="max-height:340px;overflow:auto;margin-top:10px;"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const statusLabels = { AVAILABLE: "Müsait", RESERVED: "Rezerve", OCCUPIED: "Dolu", BREAK: "Molada" };
+const resLabels = { PENDING: "Bekliyor", ACTIVE: "Aktif", COMPLETED: "Tamamlandı", CANCELLED: "İptal" };
+let token = sessionStorage.getItem("adminToken");
+let currentTab = "desks";
+let users = [];
+let editingUserId = null;
+let unknownCards = [];
+let lastLogs = [];
+
+// Kullanıcı verisini HTML'e basmadan önce kaçır (XSS önlemi)
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtTime = d => new Date(d).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const fmtClock = d => new Date(d).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+
+function setMsg(id, text, ok) {
+  const el = document.getElementById(id);
+  el.textContent = text || "";
+  el.className = "msg " + (ok ? "ok" : "err");
+  if (text) setTimeout(() => { if (el.textContent === text) el.textContent = ""; }, 5000);
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch("/api/admin" + path, {
+    ...opts,
+    headers: { "Content-Type": "application/json", "X-Admin-Token": token || "", ...(opts.headers || {}) },
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  if (res.status === 401 && path !== "/login") { logout(); throw new Error("Oturum sona erdi."); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || "İşlem başarısız (" + res.status + ")");
+  return data;
+}
+
+// ================= GİRİŞ =================
+document.getElementById("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    const data = await api("/login", { method: "POST", body: { password: document.getElementById("password").value } });
+    token = data.token;
+    sessionStorage.setItem("adminToken", token);
+    showApp();
+  } catch (err) { setMsg("loginMsg", err.message); }
+});
+
+function logout() {
+  if (token) fetch("/api/admin/logout", { method: "POST", headers: { "X-Admin-Token": token } }).catch(() => {});
+  token = null;
+  sessionStorage.removeItem("adminToken");
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("login").classList.remove("hidden");
+}
+document.getElementById("logoutBtn").onclick = logout;
+
+function showApp() {
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  switchTab(currentTab);
+}
+
+// ================= SEKMELER =================
+document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  ["desks", "users", "reservations", "stats"].forEach(t => document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab));
+  refresh();
+}
+
+async function refresh() {
+  if (!token) return;
+  try {
+    await loadUnknownCards();
+    if (currentTab === "desks") await loadDesks();
+    if (currentTab === "users") await loadUsers();
+    if (currentTab === "reservations") await loadReservations();
+    if (currentTab === "stats") await loadStats();
+  } catch (err) { console.warn(err); }
+}
+// Canlı veri: masalar her 2.5 sn, diğer sekmeler 10 sn (düzenleme sırasında form bozulmasın diye kullanıcılar yenilenmez)
+setInterval(() => { if (token && currentTab === "desks") refresh(); }, 2500);
+setInterval(() => { if (token && (currentTab === "reservations" || currentTab === "stats")) refresh(); }, 10000);
+
+// ================= BİLİNMEYEN KARTLAR =================
+async function loadUnknownCards() {
+  unknownCards = await api("/unknown-cards");
+  const html = unknownCards.length ? `<div class="alert"><strong>Kayıtsız kart algılandı:</strong> ` +
+    unknownCards.map(c => `<code>${esc(c.cardUid)}</code> (${esc(c.deskId)}) <button class="sm" onclick="useCard('${esc(c.cardUid)}')">Kullanıcıya kaydet</button>`).join(" ") +
+    `</div>` : "";
+  document.getElementById("unknownCardsDesk").innerHTML = html;
+  document.getElementById("unknownCardsUsers").innerHTML = html;
+}
+function useCard(uid) {
+  switchTab("users");
+  document.getElementById("uCard").value = uid;
+  document.getElementById("uName").focus();
+}
+
+// ================= MASALAR =================
+async function loadDesks() {
+  const desks = await api("/desks");
+  const sel = document.getElementById("resDesk"), logSel = document.getElementById("logDesk");
+  const ids = desks.map(d => d.deskId);
+  if (sel.options.length - 1 !== ids.length) {
+    sel.innerHTML = `<option value="">Tümü</option>` + ids.map(i => `<option>${esc(i)}</option>`).join("");
+    const prev = logSel.value;
+    logSel.innerHTML = ids.map(i => `<option>${esc(i)}</option>`).join("");
+    if (ids.includes(prev)) logSel.value = prev;
+  }
+  const c = document.getElementById("desks");
+  if (!desks.length) { c.innerHTML = `<p class="empty">Henüz masa yok. ESP32 ilk telemetriyi gönderince burada görünür.</p>`; return; }
+  c.innerHTML = desks.map(d => {
+    const pending = d.pendingLockCommand === true ? "Kilitleme bekleniyor…" : d.pendingLockCommand === false ? "Kilit açma bekleniyor…" : "";
+    return `
+    <div class="card ${esc(d.status)} ${d.isOnline ? "" : "offline"}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <strong>${esc(d.deskName)} (${esc(d.deskId)})</strong>
+        <span class="badge">${d.isOnline ? esc(statusLabels[d.status] ?? d.status) : "Çevrimdışı"}</span>
+      </div>
+      <div class="meta">
+        <div>Yetki: <strong>${d.accessGranted ? "Onaylı" : "Yok"}</strong> · Kilit: <strong>${d.isBreak ? "KİLİTLİ" : "Açık"}</strong> ${pending ? `<em>(${pending})</em>` : ""}</div>
+        <div>Kullanıcı: <strong>${esc(d.reservedBy ?? "-")}</strong>${d.reservationEnd ? ` · bitiş ${fmtClock(d.reservationEnd)}` : ""}</div>
+        <div>Kart UID: <strong>${esc(d.cardUid ?? "Yok")}</strong></div>
+        <div>Sıcaklık: <strong>${d.temperature} °C</strong> · Mesafe: <strong>${d.distanceCm} cm</strong> · Hareket: <strong>${d.motion ? "Var" : "Yok"}</strong></div>
+        ${d.wifiSsid ? `<div>Wi-Fi: <strong>${esc(d.wifiSsid)}</strong> / <code>${esc(d.wifiPassword)}</code></div>` : ""}
+        <div style="color:var(--muted)">Son sinyal: ${fmtTime(d.lastSeen)}</div>
+      </div>
+      <div class="btn-row">
+        <button onclick="deskAction('${esc(d.deskId)}','lock',true)" ${d.accessGranted ? "" : "disabled title='Onaylı kart yok'"}>Kilitle</button>
+        <button class="secondary" onclick="deskAction('${esc(d.deskId)}','lock',false)">Kilidi Aç</button>
+        <button class="secondary" onclick="deskAction('${esc(d.deskId)}','reset')">Sıfırla</button>
+        <button class="danger" onclick="deskAction('${esc(d.deskId)}','delete')">Sil</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+async function deskAction(id, action, lock) {
+  try {
+    if (action === "lock") await api(`/desks/${encodeURIComponent(id)}/lock`, { method: "POST", body: { lock } });
+    if (action === "reset") {
+      if (!confirm(`${id} kilidi zorla açılıp oturum bilgileri sıfırlansın mı?`)) return;
+      await api(`/desks/${encodeURIComponent(id)}/reset`, { method: "POST" });
+    }
+    if (action === "delete") {
+      if (!confirm(`${id} masası ve tüm logları silinsin mi? (ESP32 hâlâ çalışıyorsa masa tekrar oluşur)`)) return;
+      await api(`/desks/${encodeURIComponent(id)}`, { method: "DELETE" });
+    }
+    setMsg("deskMsg", "Komut gönderildi.", true);
+    loadDesks();
+  } catch (err) { setMsg("deskMsg", err.message); }
+}
+
+// ================= KULLANICILAR =================
+async function loadUsers() {
+  users = await api("/users");
+  renderUsers();
+}
+function renderUsers() {
+  const body = document.getElementById("usersBody");
+  if (!users.length) { body.innerHTML = `<tr><td colspan="6" class="empty">Kayıtlı kullanıcı yok.</td></tr>`; return; }
+  body.innerHTML = users.map(u => editingUserId === u.id ? `
+    <tr class="editing">
+      <td><input id="e-name" value="${esc(u.fullName)}" /></td>
+      <td><input id="e-no" value="${esc(u.studentNumber)}" /></td>
+      <td><input id="e-card" value="${esc(u.cardUid)}" /></td>
+      <td><input id="e-pass" value="${esc(u.personalWifiPassword)}" /></td>
+      <td>${u.reservationCount}</td>
+      <td style="white-space:nowrap"><button class="sm" onclick="saveUser(${u.id})">Kaydet</button><button class="sm secondary" onclick="editUser(null)">Vazgeç</button></td>
+    </tr>` : `
+    <tr>
+      <td>${esc(u.fullName)}</td><td>${esc(u.studentNumber)}</td><td><code>${esc(u.cardUid)}</code></td>
+      <td><code>${esc(u.personalWifiPassword)}</code></td><td>${u.reservationCount}</td>
+      <td style="white-space:nowrap"><button class="sm secondary" onclick="editUser(${u.id})">Düzenle</button><button class="sm danger" onclick="deleteUser(${u.id})">Sil</button></td>
+    </tr>`).join("");
+}
+function editUser(id) { editingUserId = id; renderUsers(); }
+
+async function saveUser(id) {
+  try {
+    await api(`/users/${id}`, { method: "PUT", body: {
+      fullName: document.getElementById("e-name").value, studentNumber: document.getElementById("e-no").value,
+      cardUid: document.getElementById("e-card").value, personalWifiPassword: document.getElementById("e-pass").value } });
+    editingUserId = null;
+    setMsg("userMsg", "Kullanıcı güncellendi.", true);
+    await loadUsers(); loadUnknownCards();
+  } catch (err) { setMsg("userMsg", err.message); }
+}
+
+async function deleteUser(id) {
+  const u = users.find(x => x.id === id);
+  if (!confirm(`${u.fullName} silinsin mi? Geçmiş randevuları da silinir.`)) return;
+  try { await api(`/users/${id}`, { method: "DELETE" }); setMsg("userMsg", "Kullanıcı silindi.", true); loadUsers(); }
+  catch (err) { setMsg("userMsg", err.message); }
+}
+
+document.getElementById("userForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    await api("/users", { method: "POST", body: {
+      fullName: document.getElementById("uName").value, studentNumber: document.getElementById("uNo").value,
+      cardUid: document.getElementById("uCard").value, personalWifiPassword: document.getElementById("uPass").value } });
+    setMsg("userMsg", "Kullanıcı eklendi.", true);
+    ["uName", "uNo", "uCard"].forEach(i => document.getElementById(i).value = "");
+    await loadUsers(); loadUnknownCards();
+  } catch (err) { setMsg("userMsg", err.message); }
+});
+
+// ================= RANDEVULAR =================
+document.getElementById("resStatus").onchange = loadReservations;
+document.getElementById("resDesk").onchange = loadReservations;
+async function loadReservations() {
+  const q = new URLSearchParams();
+  const s = document.getElementById("resStatus").value, d = document.getElementById("resDesk").value;
+  if (s) q.set("status", s); if (d) q.set("deskId", d);
+  const list = await api("/reservations?" + q);
+  const body = document.getElementById("resBody");
+  body.innerHTML = list.length ? list.map(r => {
+    const open = r.status === "PENDING" || r.status === "ACTIVE";
+    return `<tr>
+      <td>${r.id}</td><td>${esc(r.deskId)}</td><td>${esc(r.studentName)} <span style="color:var(--muted)">${esc(r.studentNumber)}</span></td>
+      <td>${fmtTime(r.startTime)}</td><td>${fmtTime(r.endTime)}</td>
+      <td><span class="status ${esc(r.status)}">${esc(resLabels[r.status] ?? r.status)}</span></td>
+      <td style="white-space:nowrap">${open ? `<button class="sm secondary" onclick="extendRes(${r.id},30)">+30 dk</button><button class="sm secondary" onclick="extendRes(${r.id},60)">+1 sa</button><button class="sm danger" onclick="cancelRes(${r.id})">İptal</button>` : ""}</td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="7" class="empty">Randevu yok.</td></tr>`;
+}
+async function cancelRes(id) {
+  if (!confirm(`#${id} numaralı randevu iptal edilsin mi?`)) return;
+  try { await api(`/reservations/${id}/cancel`, { method: "POST" }); setMsg("resMsg", "Randevu iptal edildi.", true); loadReservations(); }
+  catch (err) { setMsg("resMsg", err.message); }
+}
+async function extendRes(id, minutes) {
+  try { await api(`/reservations/${id}/extend`, { method: "POST", body: { minutes } }); setMsg("resMsg", `Randevu ${minutes} dk uzatıldı.`, true); loadReservations(); }
+  catch (err) { setMsg("resMsg", err.message); }
+}
+
+// ================= LOGLAR & İSTATİSTİK =================
+document.getElementById("logDesk").onchange = loadStats;
+document.getElementById("logHours").onchange = loadStats;
+document.getElementById("toggleTable").onclick = () => {
+  const t = document.getElementById("logTable");
+  t.classList.toggle("hidden");
+  document.getElementById("toggleTable").textContent = t.classList.contains("hidden") ? "Tablo görünümü" : "Tabloyu gizle";
+};
+
+async function loadStats() {
+  const logSel = document.getElementById("logDesk");
+  if (!logSel.options.length) await loadDesks();
+  const hours = document.getElementById("logHours").value;
+  const deskId = logSel.value;
+  const stats = await api("/stats?hours=" + hours);
+  const counts = Object.fromEntries(stats.reservationsByStatus.map(x => [x.status, x.count]));
+  const totalRes = stats.reservationsByStatus.reduce((a, x) => a + x.count, 0);
+  const noShow = counts.CANCELLED || 0;
+
+  document.getElementById("tiles").innerHTML =
+    stats.desks.map(d => `
+      <div class="tile">
+        <div class="k">${esc(d.deskId)} · doluluk oranı</div>
+        <div class="v">%${d.occupancyRate}</div>
+        <div class="meter"><div style="width:${Math.min(100, d.occupancyRate)}%"></div></div>
+        <div class="s">${fmtDur(d.occupiedMinutes)} dolu / ${fmtDur(d.onlineMinutes)} çevrimiçi</div>
+        <div class="s">Sıcaklık ort. ${d.avgTemperature ?? "-"} °C (${d.minTemperature ?? "-"} – ${d.maxTemperature ?? "-"})</div>
+      </div>`).join("") + `
+      <div class="tile">
+        <div class="k">Randevular (tümü)</div>
+        <div class="v">${totalRes}</div>
+        <div class="s">Aktif ${counts.ACTIVE || 0} · Bekleyen ${counts.PENDING || 0} · Tamamlanan ${counts.COMPLETED || 0}</div>
+        <div class="s">İptal / gelmeme ${noShow}</div>
+      </div>
+      <div class="tile"><div class="k">Kayıtlı kullanıcı</div><div class="v">${stats.userCount}</div></div>`;
+
+  if (!deskId) return;
+  lastLogs = await api(`/desks/${encodeURIComponent(deskId)}/logs?hours=${hours}`);
+  const now = Date.now(), from = now - hours * 3600e3;
+  document.getElementById("tempTitle").textContent = `${deskId} · Sıcaklık (°C)`;
+  document.getElementById("tempSub").textContent = lastLogs.length ? `${lastLogs.length} ölçüm · son ${hours} saat` : "";
+  drawTemp(lastLogs, from, now);
+  drawOcc(lastLogs, from, now);
+  document.getElementById("logTable").innerHTML = lastLogs.length ? `<table><thead><tr><th>Zaman</th><th>Sıcaklık</th><th>Doluluk</th></tr></thead><tbody>` +
+    lastLogs.slice().reverse().map(l => `<tr><td>${fmtTime(l.timestamp)}</td><td>${l.temperature} °C</td><td>${l.isOccupied ? "Dolu" : "Boş"}</td></tr>`).join("") +
+    `</tbody></table>` : "";
+}
+const fmtDur = m => m >= 60 ? `${Math.floor(m / 60)} sa ${Math.round(m % 60)} dk` : `${Math.round(m)} dk`;
+
+// ---- SVG yardımcıları ----
+const W = 900, PAD = { l: 44, r: 14, t: 10, b: 26 };
+const GAP_MS = 5 * 60e3; // 5 dk'dan uzun boşluk = çevrimdışı, çizgi koparılır
+
+function timeTicks(from, to) {
+  const span = to - from;
+  const step = [5, 10, 15, 30, 60, 120, 180, 360, 720, 1440].map(m => m * 60e3).find(s => span / s <= 7) || 1440 * 60e3;
+  const ticks = [];
+  for (let t = Math.ceil(from / step) * step; t <= to; t += step) ticks.push(t);
+  return ticks;
+}
+const tickLabel = (t, span) => span > 36 * 3600e3
+  ? new Date(t).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+  : fmtClock(t);
+
+function attachHover(wrap, svg, H, from, to, findText) {
+  const tip = wrap.querySelector(".tooltip");
+  const cross = svg.querySelector(".cross");
+  const x = t => PAD.l + (t - from) / (to - from) * (W - PAD.l - PAD.r);
+  svg.addEventListener("mousemove", e => {
+    const r = svg.getBoundingClientRect();
+    const vx = (e.clientX - r.left) / r.width * W;
+    if (vx < PAD.l || vx > W - PAD.r) { tip.style.display = "none"; cross.setAttribute("opacity", 0); return; }
+    const t = from + (vx - PAD.l) / (W - PAD.l - PAD.r) * (to - from);
+    const hit = findText(t);
+    if (!hit) { tip.style.display = "none"; cross.setAttribute("opacity", 0); return; }
+    cross.setAttribute("x1", x(hit.t)); cross.setAttribute("x2", x(hit.t)); cross.setAttribute("opacity", 1);
+    tip.innerHTML = hit.html;
+    tip.style.display = "block";
+    const px = x(hit.t) / W * r.width;
+    tip.style.left = Math.min(px + 12, r.width - tip.offsetWidth - 4) + "px";
+    tip.style.top = "4px";
+  });
+  svg.addEventListener("mouseleave", () => { tip.style.display = "none"; cross.setAttribute("opacity", 0); });
+}
+
+function nearest(logs, t) {
+  let best = null, bd = Infinity;
+  for (const l of logs) { const d = Math.abs(new Date(l.timestamp) - t); if (d < bd) { bd = d; best = l; } }
+  return bd <= GAP_MS ? best : null;
+}
+
+function drawTemp(logs, from, to) {
+  const wrap = document.getElementById("tempChart");
+  if (!logs.length) { wrap.innerHTML = `<p class="empty">Bu aralıkta veri yok.</p>`; return; }
+  const H = 220;
+  const temps = logs.map(l => l.temperature);
+  let lo = Math.floor(Math.min(...temps) - 1), hi = Math.ceil(Math.max(...temps) + 1);
+  const x = t => PAD.l + (t - from) / (to - from) * (W - PAD.l - PAD.r);
+  const y = v => PAD.t + (1 - (v - lo) / (hi - lo)) * (H - PAD.t - PAD.b);
+  const yStep = Math.max(1, Math.ceil((hi - lo) / 5));
+  let grid = "";
+  for (let v = Math.ceil(lo / yStep) * yStep; v <= hi; v += yStep)
+    grid += `<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${PAD.l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  const ticks = timeTicks(from, to).map(t => `<text x="${x(t)}" y="${H - 6}" text-anchor="middle">${tickLabel(t, to - from)}</text>`).join("");
+  // Uzun boşluklarda çizgiyi kopar
+  let d = "", prev = null;
+  for (const l of logs) {
+    const t = new Date(l.timestamp).getTime();
+    d += (prev === null || t - prev > GAP_MS ? "M" : "L") + x(t).toFixed(1) + "," + y(l.temperature).toFixed(1);
+    prev = t;
+  }
+  const last = logs[logs.length - 1], lt = new Date(last.timestamp).getTime();
+  wrap.innerHTML = `<div class="tooltip"></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sıcaklık zaman grafiği">
+      <g class="axis">${grid}${ticks}</g>
+      <path d="${d}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${x(lt)}" cy="${y(last.temperature)}" r="4" fill="var(--series-1)" stroke="var(--surface)" stroke-width="2"/>
+      <text x="${Math.min(x(lt) + 8, W - PAD.r - 40)}" y="${y(last.temperature) - 8}" fill="var(--text)" font-size="12" font-weight="600">${last.temperature} °C</text>
+      <line class="cross" y1="${PAD.t}" y2="${H - PAD.b}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>
+      <rect x="${PAD.l}" y="0" width="${W - PAD.l - PAD.r}" height="${H}" fill="transparent"/>
+    </svg>`;
+  attachHover(wrap, wrap.querySelector("svg"), H, from, to, t => {
+    const l = nearest(logs, t);
+    return l && { t: new Date(l.timestamp).getTime(), html: `<b>${fmtTime(l.timestamp)}</b><br>${l.temperature} °C · ${l.isOccupied ? "Dolu" : "Boş"}` };
+  });
+}
+
+function drawOcc(logs, from, to) {
+  const wrap = document.getElementById("occChart");
+  if (!logs.length) { wrap.innerHTML = ""; return; }
+  const H = 62, bandY = 6, bandH = 30;
+  const x = t => PAD.l + (Math.max(from, Math.min(to, t)) - from) / (to - from) * (W - PAD.l - PAD.r);
+  // Ardışık loglardan [başlangıç, bitiş, dolu?] aralıkları üret
+  const segs = [];
+  logs.forEach((l, i) => {
+    const s = new Date(l.timestamp).getTime();
+    let e = i + 1 < logs.length ? new Date(logs[i + 1].timestamp).getTime() : Math.min(to, s + 30e3);
+    if (e - s > GAP_MS) e = s + 30e3; // çevrimdışı boşluğu boş bırak
+    const lastSeg = segs[segs.length - 1];
+    if (lastSeg && lastSeg.occ === l.isOccupied && Math.abs(lastSeg.e - s) < 1000) lastSeg.e = e;
+    else segs.push({ s, e, occ: l.isOccupied });
+  });
+  const rects = segs.map(sg => {
+    const x1 = x(sg.s), x2 = x(sg.e), w = Math.max(1, x2 - x1 - 2); // 2px yüzey boşluğu
+    return `<rect x="${x1 + 1}" y="${bandY}" width="${w}" height="${bandH}" rx="3" fill="${sg.occ ? "var(--series-1)" : "var(--border)"}"/>`;
+  }).join("");
+  const ticks = timeTicks(from, to).map(t => `<text x="${x(t)}" y="${H - 6}" text-anchor="middle">${tickLabel(t, to - from)}</text>`).join("");
+  wrap.innerHTML = `<div class="tooltip"></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Doluluk zaman şeridi">
+      <rect x="${PAD.l}" y="${bandY}" width="${W - PAD.l - PAD.r}" height="${bandH}" rx="3" fill="none" stroke="var(--muted)" stroke-dasharray="3 3" opacity=".5"/>
+      ${rects}
+      <g class="axis">${ticks}</g>
+      <line class="cross" y1="${bandY - 3}" y2="${bandY + bandH + 3}" stroke="var(--text)" stroke-width="1" opacity="0"/>
+      <rect x="${PAD.l}" y="0" width="${W - PAD.l - PAD.r}" height="${H}" fill="transparent"/>
+    </svg>`;
+  attachHover(wrap, wrap.querySelector("svg"), H, from, to, t => {
+    const sg = segs.find(s => t >= s.s && t <= s.e);
+    if (!sg) return { t, html: `<b>${fmtTime(t)}</b><br>Veri yok` };
+    return { t, html: `<b>${sg.occ ? "Dolu" : "Boş"}</b><br>${fmtClock(sg.s)} – ${fmtClock(sg.e)} (${fmtDur((sg.e - sg.s) / 60e3)})` };
+  });
+}
+
+// Sayfa açılışında kayıtlı oturum varsa direkt panele geç
+if (token) showApp();
+</script>
+</body>
+</html>
