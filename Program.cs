@@ -1,3 +1,4 @@
+using AKÇALMASİS.Admin;
 using AKÇALMASİS.Data;
 using AKÇALMASİS.Dtos;
 using AKÇALMASİS.Models;
@@ -43,8 +44,10 @@ app.MapPost("/api/desks/telemetry", async (TelemetryRequestDto req, AppDbContext
     else if (!req.IsOccupied)
         desk.OccupiedSince = null;
 
-    if (desk.IsBreak != req.IsBreak)
-        desk.PendingLockCommand = req.IsBreak;
+    // Cihaz bekleyen kilit komutunu uyguladıysa komutu temizle
+    // (fiziksel buton ile web kilidi birbirini ezmesin)
+    if (desk.PendingLockCommand.HasValue && desk.PendingLockCommand == req.IsBreak)
+        desk.PendingLockCommand = null;
 
     desk.DeskName = req.DeskName;
     desk.IsOccupied = req.IsOccupied;
@@ -233,8 +236,9 @@ app.MapGet("/api/reservations", async (AppDbContext db) =>
             r.DeskId,
             StudentName = r.User != null ? r.User.FullName : "",
             StudentNumber = r.User != null ? r.User.StudentNumber : "",
-            r.StartTime,
-            r.EndTime,
+            // SQLite tarihleri Kind=Unspecified döndürür; UTC işaretle ki tarayıcı doğru saati göstersin
+            StartTime = DateTime.SpecifyKind(r.StartTime, DateTimeKind.Utc),
+            EndTime = DateTime.SpecifyKind(r.EndTime, DateTimeKind.Utc),
             r.Status
         })
         .ToListAsync();
@@ -274,5 +278,10 @@ app.MapPost("/api/reservations", async (CreateReservationRequestDto req, AppDbCo
 
     return Results.Ok(new { ok = true, reservation.Id, reservation.Status });
 });
+
+app.MapAdminEndpoints();
+
+// ESP32'nin aynı ağdan (telefon hotspot) erişebilmesi için tüm arayüzleri dinle
+app.Urls.Add("http://0.0.0.0:5000");
 
 app.Run();
